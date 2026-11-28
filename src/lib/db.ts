@@ -66,7 +66,7 @@ async function init(): Promise<Driver> {
   await d.tx(async (q) => {
     await q.query("SELECT pg_advisory_xact_lock(724001)");
     await q.exec(SCHEMA_SQL);
-    // 기준 이름이 바뀌기 전에 저장된 상황 정보를 새 이름으로 옮깁니다 ('최신 치료'→'임상시험', '거리'→'조건').
+    // 기준 이름이 바뀌기 전에 저장된 상황 정보를 새 이름으로 옮깁니다 ('최신 치료'→'임상시험', '조건'→'거리').
     for (const [from, to] of Object.entries(LEGACY_CRITERIA)) {
       await q.query(
         "UPDATE profiles SET criteria = array_replace(criteria, $1::text, $2::text) WHERE $1::text = ANY(criteria)",

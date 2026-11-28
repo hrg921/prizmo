@@ -50,7 +50,6 @@ export default function SignupForm({ serverError }: { serverError?: string }) {
   const [open, setOpen] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
-  const allChecked = TERMS.every((t) => agree[t.key]);
   const requiredOk = TERMS.filter((t) => t.required).every((t) => agree[t.key]);
 
   const send = () =>
@@ -72,7 +71,7 @@ export default function SignupForm({ serverError }: { serverError?: string }) {
 
   return (
     <form action={signup} style={{ display: "contents" }}>
-      <main className="content">
+      <main id="main" className="content">
         <div className="field" style={{ marginTop: 4 }}>
           <div className="label">본인인증</div>
           {verified ? (
@@ -138,10 +137,13 @@ export default function SignupForm({ serverError }: { serverError?: string }) {
               <input
                 type="checkbox"
                 className="check"
-                checked={allChecked}
-                onChange={(e) => setAgree(Object.fromEntries(TERMS.map((t) => [t.key, e.target.checked])))}
+                checked={requiredOk}
+                onChange={(e) =>
+                  // 필수 항목만 한꺼번에 켜고 끕니다. 선택 항목(마케팅 수신)은 따로 고르게 둡니다.
+                  setAgree((a) => ({ ...a, ...Object.fromEntries(TERMS.filter((t) => t.required).map((t) => [t.key, e.target.checked])) }))
+                }
               />
-              전체 동의
+              필수 항목 모두 동의
             </label>
           </div>
           {TERMS.map((t) => (

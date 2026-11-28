@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/session";
-import { logEvent, questionsFor, requireProfile, viewedDoctors } from "@/lib/queries";
+import { logEvent, questionsFor, requireProfile, viewedDoctors, siteLabel } from "@/lib/queries";
 import { sendFeedback } from "../actions";
 import { Header, RecordsAsOf } from "@/components/ui";
 import { RECORDS_AS_OF } from "@/lib/constants";
@@ -22,7 +22,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
     ["임상시험", (d) => `${d.trials_n}건`],
     ["병원", (d) => `${d.hospital_grade}등급`],
     [
-      "조건",
+      "진료 조건",
       (d) => (
         <>
           {d.clinic_days}
@@ -35,7 +35,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
   const [top, rest] = [questions.slice(0, 3), questions.slice(3)];
 
   const shareText = [
-    `[프리즈모] ${profile.site}암 ${profile.stage} · 의료진 공개 기록 비교`,
+    `[프리즈모] ${siteLabel(profile.site)} ${profile.stage} · 의료진 공개 기록 비교`,
     `기록 기준일 ${RECORDS_AS_OF}`,
     ...docs.map(
       (d) =>
@@ -49,7 +49,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
   return (
     <>
       <Header back="/results" title="비교 & 진료 준비" />
-      <main className="content">
+      <main id="main" className="content">
         <RecordsAsOf date={RECORDS_AS_OF} />
         <table className="cmp">
           <thead>

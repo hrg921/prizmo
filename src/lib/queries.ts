@@ -5,7 +5,7 @@ import type { User } from "./session";
 
 /* ---------------- 도메인 상수 ---------------- */
 
-import { AXES, CONCERNS, CRITERIA_KEYS, PACKAGES, REGIONS, SITES, STAGES, type Axis } from "./constants";
+import { AXES, CONCERNS, CRITERIA_KEYS, PACKAGES, REGIONS, SITES, SITE_UNKNOWN, STAGES, type Axis } from "./constants";
 export { AXES, CONCERNS, CRITERIA_KEYS, PACKAGES, REGIONS, SITES, STAGES, type Axis };
 
 /**
@@ -17,7 +17,7 @@ export const CRITERIA: Record<(typeof CRITERIA_KEYS)[number], { axis: Axis; orde
   "자격·경력": { axis: "credential", orderBy: "(cert_short = '세부전문의') DESC, career_years DESC" },
   임상시험: { axis: "trials", orderBy: "trials_n DESC" },
   "병원 평가": { axis: "hospital", orderBy: "hospital_grade ASC, multidisciplinary DESC" },
-  조건: { axis: "condition", orderBy: "distance_km ASC" }, // 진료 조건 — 가까운 병원부터
+  거리: { axis: "condition", orderBy: "distance_km ASC" }, // 진료 조건 — 가까운 병원부터
 };
 
 /* ---------------- 타입 ---------------- */
@@ -45,6 +45,7 @@ export type DoctorRow = {
   multidisciplinary: boolean;
   clinic_days: string;
   distance_km: number;
+  accepts_new: boolean;
   research_n: number;
   trials_n: number;
   viewed: boolean;
@@ -72,9 +73,9 @@ function doctorSql(where: string, orderBy = "d.id") {
   return `
     SELECT d.id, d.name, d.initial, d.hospital, d.department, d.region,
            d.certification, d.cert_short, d.career_years, d.hospital_grade,
-           d.multidisciplinary, d.clinic_days, d.distance_km,
+           d.multidisciplinary, d.clinic_days, d.distance_km, d.accepts_new,
            (SELECT count(*) FROM publications p
-             WHERE p.doctor_id = d.id AND p.cancer_site = $2
+             WHERE p.doctor_id = d.id AND ($2 = '잘 모르겠어요' OR p.cancer_site = $2)
                AND p.year >= extract(year FROM current_date)::int - 5)::int AS research_n,
            (SELECT count(*) FROM trials t
              WHERE t.doctor_id = d.id AND t.role = '책임연구자')::int AS trials_n,
@@ -84,13 +85,56 @@ function doctorSql(where: string, orderBy = "d.id") {
      ORDER BY ${orderBy}`;
 }
 
-/** 내 기준 정렬 목록: 지역·부위로 거른 뒤, 고른 기준 순서대로 정렬 */
-export async function listDoctors(userId: number, p: Profile) {
+/**
+ * 내 기준 정렬 목록: 지역·부위로 거른 뒤, 고른 기준 순서대로 정렬.
+ * newOnly(초진 예약을 받는 의료진만 보기)는 WHERE에만 들어가고 ORDER BY에는 들어가지 않습니다.
+ * 필터를 켜도 남은 의료진끼리의 순서는 그대로입니다.
+ */
+export async function listDoctors(userId: number, p: Profile, { newOnly = false }: { newOnly?: boolean } = {}) {
   const keys = p.criteria
     .filter((c): c is keyof typeof CRITERIA => c in CRITERIA)
     .map((c) => CRITERIA[c].orderBy);
   const orderBy = [...keys, "d.id"].join(", ");
-  return all<DoctorRow>(doctorSql("d.region = $3 AND $2 = ANY(d.sites)", orderBy), [userId, p.site, p.region]);
+  // 부위를 모르는 경우($2 = '잘 모르겠어요')에는 부위로 거르지 않습니다.
+  const where = `d.region = $3 AND ($2 = '잘 모르겠어요' OR $2 = ANY(d.sites))${newOnly ? " AND d.accepts_new" : ""}`;
+  return all<DoctorRow>(doctorSql(where, orderBy), [userId, p.site, p.region]);
+}
+
+/** 초진 접수 여부를 한 줄로 적은 문장 (목록·리포트 공용) */
+export const newPatientLabel = (d: Pick<DoctorRow, "accepts_new">) =>
+  d.accepts_new ? "새 환자 예약 접수 · 병원 안내 기준" : "신규 예약 미접수 · 병원 안내 기준";
+
+/** 목록에 함께 보여 주는, 정렬에 쓰인 값. CRITERIA.orderBy와 같은 값을 보여 줍니다. */
+export function criterionValue(d: DoctorRow, criterion: string): string | null {
+  switch (criterion) {
+    case "연구 경력": return `논문·발표 ${d.research_n}건`;
+    case "자격·경력": return `${d.cert_short} · 경력 ${d.career_years}년`;
+    case "임상시험": return `책임연구자 ${d.trials_n}건`;
+    case "병원 평가": return `병원 평가 ${d.hospital_grade}등급`;
+    case "거리": return `약 ${d.distance_km}km`;
+    default: return null;
+  }
+}
+
+/* ---------------- 의료진용 안내 · 정정 요청 (로그인 없이 사용) ---------------- */
+
+export type DoctorBrief = { id: number; name: string; hospital: string; department: string };
+
+/** 이름으로 의료진 찾기. 공개 기록 내용은 돌려주지 않고 이름·소속만 돌려줍니다. */
+export async function findDoctorsByName(name: string) {
+  // LIKE 와일드카드를 걷어낸 뒤 남는 글자가 없으면 전체 목록이 나오지 않도록 빈 결과를 돌려줍니다.
+  const prefix = name.replace(/[%_\\]/g, "").trim();
+  if (!prefix) return [];
+  return all<DoctorBrief>(
+    `SELECT id, name, hospital, department FROM doctors
+      WHERE name LIKE $1 || '%' ORDER BY name, id LIMIT 20`,
+    [prefix],
+  );
+}
+
+export async function doctorBrief(id: number) {
+  if (!Number.isInteger(id)) return null;
+  return one<DoctorBrief>("SELECT id, name, hospital, department FROM doctors WHERE id = $1", [id]);
 }
 
 export async function getDoctor(userId: number, doctorId: number, p: Profile) {
@@ -132,7 +176,7 @@ export async function publications(doctorId: number, site: string, tag: string |
   return all<Publication>(
     `SELECT id, year, venue, title_ko, summary_ko, title_en, tags, url
        FROM publications
-      WHERE doctor_id = $1 AND cancer_site = $2
+      WHERE doctor_id = $1 AND ($2 = '잘 모르겠어요' OR cancer_site = $2)
         AND year >= extract(year FROM current_date)::int - 5
         AND ($3::text = '' OR $3::text = ANY(tags))
       ORDER BY year DESC, id`,
@@ -188,7 +232,7 @@ export async function logEvent(userId: number | null, name: string, doctorId: nu
 
 /* ---------------- 표시용 헬퍼 ---------------- */
 
-export const siteLabel = (site: string) => `${site}암`;
+export const siteLabel = (site: string) => (site === SITE_UNKNOWN ? "대장암" : `${site}암`);
 
 export function axisSummary(d: DoctorRow, site: string) {
   return {
@@ -199,7 +243,10 @@ export function axisSummary(d: DoctorRow, site: string) {
       title: `심평원 대장암 평가 ${d.hospital_grade}등급${d.multidisciplinary ? " · 다학제" : ""}`,
       sub: "병원 단위 공개 정보",
     },
-    condition: { title: `${d.clinic_days} 진료 · ${d.distance_km}km`, sub: "병원 안내·선택 지역 기준" },
+    condition: {
+      title: `${d.clinic_days} 진료 · ${d.distance_km}km`,
+      sub: `${newPatientLabel(d)} · 병원 안내·선택 지역 기준`,
+    },
   } satisfies Record<Axis, { title: string; sub: string }>;
 }
 
