@@ -54,6 +54,8 @@ CREATE TABLE IF NOT EXISTS doctors (
   clinic_days        TEXT NOT NULL,
   distance_km        DOUBLE PRECISION NOT NULL
 );
+-- 새 환자의 외래 예약(초진) 접수 여부. 목록 필터에만 쓰고 정렬 키로는 쓰지 않습니다.
+ALTER TABLE doctors ADD COLUMN IF NOT EXISTS accepts_new BOOLEAN NOT NULL DEFAULT true;
 
 CREATE TABLE IF NOT EXISTS publications (
   id           INTEGER PRIMARY KEY,
@@ -131,6 +133,19 @@ CREATE TABLE IF NOT EXISTS app_meta (
   value  TEXT NOT NULL
 );
 
+-- 의료진·병원이 보내는 공개 기록 정정 요청 (데모: 접수만 하고 본인 확인은 하지 않음)
+CREATE TABLE IF NOT EXISTS correction_requests (
+  id          SERIAL PRIMARY KEY,
+  doctor_id   INTEGER NOT NULL REFERENCES doctors(id),
+  axis        TEXT NOT NULL,
+  requester   TEXT NOT NULL,
+  email       TEXT NOT NULL,
+  body        TEXT NOT NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+-- 요청의 종류: 기록 정정 | 게재 중단
+ALTER TABLE correction_requests ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT '기록 정정';
+
 CREATE TABLE IF NOT EXISTS feedback (
   id          SERIAL PRIMARY KEY,
   user_id     INTEGER REFERENCES users(id) ON DELETE CASCADE,
@@ -159,6 +174,7 @@ type Doc = {
   old: number; // 5년보다 오래된 직장암 논문 수(필터 동작 확인용)
   trials: { tpl: number; role: "책임연구자" | "공동연구자" }[];
   sites?: string[]; // 진료 부위 (기본: 직장·결장)
+  noNew?: boolean; // 새 환자의 외래 예약을 받지 않는다고 안내된 경우 (기본: 받음)
 };
 
 const range = (n: number, skip: number[] = []) =>
@@ -172,7 +188,7 @@ const DOCTORS: Doc[] = [
     trials: [{ tpl: 0, role: "책임연구자" }, { tpl: 2, role: "책임연구자" }, { tpl: 3, role: "책임연구자" }, { tpl: 1, role: "공동연구자" }],
   },
   {
-    id: 2, name: "이○○", hospital: "△△병원", region: "서울",
+    id: 2, name: "이○○", noNew: true, hospital: "△△병원", region: "서울",
     cert: ["대장항문 세부전문의", "세부전문의"], career: 14, grade: 1, multi: true,
     days: "월·수 오후", km: 5, rectal: range(19, [7, 12, 14, 16, 22]), colon: [0, 1, 2, 3, 4, 5, 6, 7, 9], old: 2,
     trials: [{ tpl: 1, role: "책임연구자" }, { tpl: 0, role: "공동연구자" }],
@@ -184,7 +200,7 @@ const DOCTORS: Doc[] = [
     trials: [{ tpl: 4, role: "책임연구자" }, { tpl: 2, role: "책임연구자" }],
   },
   {
-    id: 4, name: "최○○", hospital: "◇◇대병원", region: "경기",
+    id: 4, name: "최○○", noNew: true, hospital: "◇◇대병원", region: "경기",
     cert: ["대장항문 세부전문의", "세부전문의"], career: 16, grade: 1, multi: true,
     days: "월·목 오전", km: 9, rectal: range(14, [1, 4, 8]), colon: [0, 2, 3, 4, 5, 6, 8, 9], old: 4,
     trials: [{ tpl: 0, role: "책임연구자" }, { tpl: 5, role: "책임연구자" }],
@@ -218,7 +234,7 @@ const DOCTORS: Doc[] = [
     trials: [{ tpl: 3, role: "책임연구자" }],
   },
   {
-    id: 9, name: "장○○", hospital: "■■대병원", region: "서울",
+    id: 9, name: "장○○", noNew: true, hospital: "■■대병원", region: "서울",
     cert: ["대장항문 세부전문의", "세부전문의"], career: 22, grade: 1, multi: true,
     days: "수·금 오전", km: 18, rectal: range(17, [3]), colon: [2, 5, 8, 9], old: 6,
     trials: [{ tpl: 1, role: "책임연구자" }, { tpl: 0, role: "공동연구자" }],
@@ -310,7 +326,12 @@ const DOCTORS: Doc[] = [
  * 예시 데이터 버전. 올리면 다음 배포 때 새 행만 추가됩니다(ON CONFLICT DO NOTHING).
  * v1: 의료진 7명 · v2: 22명
  */
-export const SEED_VERSION = 2;
+export const SEED_VERSION = 4;
+
+/** 초진 접수 기록의 문구. 병원의 접수 사정이라는 점이 드러나도록 "병원 안내 기준"을 앞에 둡니다. */
+const newPatientTitle = (d: { noNew?: boolean }) =>
+  d.noNew ? "병원 안내 기준으로 신규 외래 예약이 접수되지 않고 있어요" : "병원 안내 기준으로 새 환자의 외래 예약을 접수하고 있어요";
+const NEW_PATIENT_DETAIL = "접수 여부는 병원 사정에 따라 바뀔 수 있어요. 예약 전에 병원에 직접 확인하세요";
 
 // [한국어 제목, 영문 제목(원문 검색용), 한국어 요약, 태그]
 type Tpl = [string, string, string, string[]];
@@ -405,6 +426,7 @@ export async function seed(q: Q) {
       id: d.id, name: d.name, initial: d.name.slice(0, 1), hospital: d.hospital, department: "대장항문외과",
       region: d.region, sites: d.sites ?? ["직장", "결장"], certification: d.cert[0], cert_short: d.cert[1],
       career_years: d.career, hospital_grade: d.grade, multidisciplinary: d.multi, clinic_days: d.days, distance_km: d.km,
+      accepts_new: !d.noNew,
     });
 
     const addPub = (t: Tpl, site: string, year: number, k: number) =>
@@ -446,15 +468,33 @@ export async function seed(q: Q) {
     }
   }
 
+  // v3: 초진 예약 접수 기록. 앞에서 순서대로 매긴 id가 밀리지 않도록 별도 번호대(10000 + 의료진 id)를 씁니다.
+  for (const d of DOCTORS) {
+    recs.push({
+      id: 10000 + d.id, doctor_id: d.id, axis: "condition", source: "병원 홈페이지",
+      title: newPatientTitle(d),
+      detail: NEW_PATIENT_DETAIL,
+    });
+  }
+
   await insertRows(q, "doctors",
-    "id int, name text, initial text, hospital text, department text, region text, sites text[], certification text, cert_short text, career_years int, hospital_grade int, multidisciplinary boolean, clinic_days text, distance_km double precision",
+    "id int, name text, initial text, hospital text, department text, region text, sites text[], certification text, cert_short text, career_years int, hospital_grade int, multidisciplinary boolean, clinic_days text, distance_km double precision, accepts_new boolean",
     doctors);
+  // 이미 들어 있는 의료진 행은 위에서 건너뛰므로, 초진 접수 여부만 따로 맞춥니다(여러 번 실행해도 같은 결과).
+  await q.query("UPDATE doctors SET accepts_new = NOT (id = ANY($1::int[]))", [
+    DOCTORS.filter((d) => d.noNew).map((d) => d.id),
+  ]);
   await insertRows(q, "publications",
     "id int, doctor_id int, year int, venue text, cancer_site text, title_ko text, summary_ko text, title_en text, tags text[], url text",
     pubs);
   await insertRows(q, "trials",
     "id int, doctor_id int, phase text, title_ko text, role text, source text, status text, year int", trials);
   await insertRows(q, "records", "id int, doctor_id int, axis text, source text, title text, detail text", recs);
+  // v4: 초진 접수 기록의 문구를 바꿨습니다. 이미 들어 있는 행도 같은 문구가 되도록 맞춥니다(여러 번 실행해도 같은 결과).
+  for (const d of DOCTORS) {
+    await q.query("UPDATE records SET title = $2, detail = $3 WHERE id = $1", [10000 + d.id, newPatientTitle(d), NEW_PATIENT_DETAIL]);
+  }
+
   await insertRows(q, "question_templates", "id int, trigger_kind text, trigger_value text, question text, sort int",
     QUESTIONS.map(([kind, value, question, sort], i) => ({ id: i + 1, trigger_kind: kind, trigger_value: value, question, sort })));
 }

@@ -1031,3 +1031,478 @@ textarea.input {
   color: var(--sub);
   text-align: right;
 }
+
+/* ---------- 리엔지니어링: 유사 서비스 분석에서 가져온 구조 ---------- */
+
+/* 본문으로 건너뛰기 (키보드·화면 낭독기 사용자용) */
+.skip-link {
+  position: absolute;
+  left: 8px;
+  top: -60px;
+  z-index: 20;
+  background: var(--navy);
+  color: #fff;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.skip-link:focus {
+  top: 8px;
+}
+
+.text-link {
+  color: var(--navy);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* 하단 고정 영역에 버튼을 나란히 둘 때 */
+.cta-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.cta-row > .btn {
+  flex: 1 1 0;
+  width: auto;
+}
+.cta-row > .btn-outline {
+  flex: 0 0 auto;
+  width: auto;
+  height: 52px;
+  padding: 0 16px;
+}
+.cta-row > .btn-outline.prev {
+  min-width: 84px;
+}
+.soon {
+  order: -1;
+  flex: 1 0 100%;
+  margin: 0 0 2px;
+  background: var(--sky-bg);
+  color: var(--navy);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+/* 상황 입력: 한 화면에 질문 하나 */
+.steps {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 0 22px;
+}
+.steps .count {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--teal-strong);
+  min-width: 38px;
+}
+.steps .track {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line);
+  overflow: hidden;
+}
+.steps .fill {
+  display: block;
+  height: 100%;
+  background: var(--teal);
+  border-radius: 3px;
+  transition: width 0.2s;
+}
+.step-title {
+  font-size: 22px;
+  line-height: 1.35;
+  font-weight: 700;
+  color: var(--navy);
+  margin: 0 0 8px;
+}
+.step-hint {
+  font-size: 14px;
+  color: var(--sub);
+  margin: 0 0 22px;
+  line-height: 1.55;
+}
+.step-note {
+  font-size: 13px;
+  color: var(--sub);
+  margin: 16px 0 0;
+}
+.chip.chip-lg {
+  height: 52px;
+  padding: 0 20px;
+  font-size: 16px;
+  border-radius: 14px;
+}
+.options {
+  display: grid;
+  gap: 10px;
+}
+.option {
+  text-align: left;
+  border: 1px solid var(--line-strong);
+  background: #fff;
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  font: inherit;
+  color: var(--ink);
+  cursor: pointer;
+}
+.option:hover {
+  border-color: var(--navy);
+}
+.option[aria-pressed="true"] {
+  border: 1.5px solid var(--navy);
+  background: var(--sky-bg);
+}
+.option .t {
+  display: block;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--navy);
+}
+.option .d {
+  display: block;
+  font-size: 13px;
+  color: var(--sub);
+  margin-top: 4px;
+  line-height: 1.5;
+}
+.picked-first {
+  font-size: 13px;
+  color: var(--sub);
+  background: var(--soft);
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin: 0 0 12px;
+}
+.picked-first b {
+  color: var(--navy);
+  margin-left: 6px;
+}
+
+/* 정렬 결과: 정렬 기준 문장과 초진 필터 */
+.sort-rule {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ink-2);
+  background: var(--soft);
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin: 8px 0 10px;
+}
+.sort-rule b {
+  color: var(--navy);
+}
+.filter-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  padding: 0 14px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.filter-toggle .box {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  border-radius: 6px;
+  border: 1.5px solid var(--line-strong);
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  color: #fff;
+}
+.filter-toggle[aria-checked="true"] {
+  border-color: var(--navy);
+  color: var(--navy);
+}
+.filter-toggle[aria-checked="true"] .box {
+  background: var(--navy);
+  border-color: var(--navy);
+}
+.filter-rule {
+  font-size: 12.5px;
+  color: var(--sub);
+  margin: 6px 2px 0;
+}
+.new-patient {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--teal-strong);
+  margin-top: 4px;
+}
+.new-patient.off {
+  color: var(--sub);
+}
+
+/* 리포트: 축 설명과 예약으로 이어가기 */
+.axis-block {
+  margin-bottom: 10px;
+}
+.axis-block .axis-card {
+  margin-bottom: 0;
+}
+.axis-help {
+  margin: 2px 4px 0;
+  font-size: 13px;
+  color: var(--sub);
+}
+.axis-help summary,
+.prep summary {
+  cursor: pointer;
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--navy);
+  font-weight: 600;
+  list-style: none;
+}
+.axis-help summary::-webkit-details-marker,
+.prep summary::-webkit-details-marker {
+  display: none;
+}
+.axis-help summary::before,
+.prep summary::before {
+  content: "+";
+  width: 18px;
+  height: 18px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--sky-bg);
+  font-weight: 700;
+  font-size: 13px;
+}
+.axis-help[open] summary::before,
+.prep[open] summary::before {
+  content: "−";
+}
+.axis-help p {
+  margin: 0 0 6px;
+  padding: 10px 12px;
+  background: var(--soft);
+  border-radius: 10px;
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+.next-steps {
+  margin-top: 22px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px 14px;
+}
+.next-steps h2 {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--navy);
+  margin: 0 0 8px;
+}
+.next-steps .lead {
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--ink-2);
+  margin: 0 0 8px;
+}
+.prep {
+  font-size: 13.5px;
+  margin-bottom: 12px;
+}
+.prep ul {
+  margin: 4px 0 8px;
+  padding-left: 20px;
+  line-height: 1.8;
+  color: var(--ink-2);
+}
+.prep p {
+  margin: 0;
+  color: var(--sub);
+  font-size: 12.5px;
+}
+.next-steps .soon {
+  margin: 10px 0 0;
+}
+
+/* 의료진용 안내 */
+.lead-text {
+  font-size: 15px;
+  line-height: 1.65;
+  color: var(--ink-2);
+  margin: 0 0 18px;
+}
+.promises {
+  list-style: none;
+  margin: 0 0 24px;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.promises li {
+  display: flex;
+  gap: 12px;
+  background: var(--sky-bg);
+  border-radius: var(--radius);
+  padding: 14px;
+}
+.promises .n {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--navy);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  font-weight: 700;
+}
+.promises h2 {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--navy);
+  margin: 2px 0 4px;
+}
+.promises p {
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--ink-2);
+  margin: 0;
+}
+.find h2,
+.request h2 {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--navy);
+  margin: 0 0 6px;
+}
+.find .hint {
+  font-size: 13px;
+  color: var(--sub);
+  line-height: 1.55;
+  margin: 0 0 4px;
+}
+.found {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+}
+.found li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.found b {
+  display: block;
+  font-size: 15px;
+}
+.found small {
+  font-size: 12.5px;
+  color: var(--sub);
+}
+.request {
+  margin-top: 26px;
+  padding-top: 22px;
+  border-top: 1px solid var(--line);
+  scroll-margin-top: 70px;
+}
+.request .picked {
+  font-size: 14px;
+  color: var(--ink-2);
+  background: var(--soft);
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin: 8px 0 4px;
+}
+.form-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-2);
+  margin: 16px 0 8px;
+}
+.input.select,
+.input.textarea,
+.request input.input {
+  width: 100%;
+  display: block;
+}
+.input.textarea {
+  height: auto;
+  padding: 12px 14px;
+  line-height: 1.6;
+  resize: vertical;
+}
+.done-box {
+  background: var(--green-bg);
+  color: var(--green);
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.55;
+  margin-bottom: 22px;
+}
+
+/* ---------- 사용성 점검에서 나온 요구사항 반영 ---------- */
+.axis-card .axis {
+  width: 54px;
+}
+.ticket .h {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-2);
+  margin-top: 4px;
+  font-weight: 400;
+}
+.site-hint {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ink-2);
+  background: var(--sky-bg);
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin: 12px 0 0;
+}
+.sort-values {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--navy);
+  margin-top: 5px;
+}
+.soon-badge {
+  display: inline-block;
+  margin-left: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--sub);
+  background: var(--soft);
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  padding: 1px 8px;
+  vertical-align: 1px;
+}
+.credit-guide {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--sub);
+  background: var(--soft);
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin-top: 18px;
+  text-align: left;
+}

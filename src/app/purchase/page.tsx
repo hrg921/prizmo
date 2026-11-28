@@ -13,7 +13,7 @@ export default async function PurchasePage({ searchParams }: { searchParams: Pro
   return (
     <form action={purchase} style={{ display: "contents" }}>
       <Header back="/results" title="열람권 구매" />
-      <main className="content">
+      <main id="main" className="content">
         <div className="ticket empty">
           <TicketIcon />
           <div>

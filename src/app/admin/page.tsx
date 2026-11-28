@@ -61,7 +61,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   return (
     <>
       <Header back="/" eyebrow="Postgres 집계" title="프로토타입 지표" />
-      <main className="content">
+      <main id="main" className="content">
         <div className="section-title" style={{ marginTop: 0 }}>
           9단계 퍼널 (사용자 수)
         </div>

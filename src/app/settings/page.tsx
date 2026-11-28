@@ -10,7 +10,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   return (
     <>
       <Header back="/results" title="설정" />
-      <main className="content">
+      <main id="main" className="content">
         <div className="verified" style={{ marginBottom: 8 }}>
           ✓ {maskName(user.name)} · {formatPhone(user.phone)} 인증 완료
         </div>

@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { one, run, tx } from "@/lib/db";
 import { clearSession, requireUser, setSession, getCurrentUser } from "@/lib/session";
 import { logEvent } from "@/lib/queries";
-import { CONCERNS, CRITERIA_KEYS, PACKAGES, REGIONS, SITES, STAGES } from "@/lib/constants";
+import { AXES, CONCERNS, CRITERIA_KEYS, PACKAGES, REGIONS, REQUESTER_TYPES, REQUEST_KINDS, SITES, STAGES } from "@/lib/constants";
 
 /* ------------------------------------------------------------------ */
 /* STEP 01 · 휴대폰 본인인증 (데모: SMS 대신 화면에 인증번호 표시)          */
@@ -215,4 +215,41 @@ export async function sendFeedback(formData: FormData) {
   const body = String(formData.get("body") ?? "").trim().slice(0, 2000);
   if (body) await run("INSERT INTO feedback (user_id, body) VALUES ($1, $2)", [user?.id ?? null, body]);
   redirect("/compare?thanks=1");
+}
+
+/* ------------------------------------------------------------------ */
+/* 의료진용 · 공개 기록 정정 요청 (로그인 없이 접수)                       */
+/* ------------------------------------------------------------------ */
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export async function requestCorrection(formData: FormData) {
+  const doctorId = Number(formData.get("doctorId"));
+  const axis = String(formData.get("axis") ?? "");
+  const requester = String(formData.get("requester") ?? "");
+  const kind = String(formData.get("kind") ?? "");
+  const email = String(formData.get("email") ?? "").trim().slice(0, 120);
+  const body = String(formData.get("body") ?? "").trim().slice(0, 1000);
+
+  if (!Number.isInteger(doctorId) || doctorId < 1) redirect("/for-doctors?error=doctor");
+  const back = `/for-doctors?doctor=${doctorId}`;
+  const exists = await one("SELECT 1 FROM doctors WHERE id = $1", [doctorId]);
+  if (!exists) redirect("/for-doctors?error=doctor");
+  if (
+    !AXES.some((a) => a.key === axis) ||
+    !(REQUESTER_TYPES as readonly string[]).includes(requester) ||
+    !(REQUEST_KINDS as readonly string[]).includes(kind) ||
+    !EMAIL_RE.test(email) ||
+    body.length < 10
+  ) {
+    redirect(`${back}&axis=${encodeURIComponent(axis)}&error=input#request`);
+  }
+
+  // 실제 서비스에서는 병원 공식 이메일로 본인 확인을 한 뒤 검수 대기열에 넣습니다. 데모에서는 접수만 합니다.
+  const row = await one<{ id: number }>(
+    "INSERT INTO correction_requests (doctor_id, axis, requester, email, body, kind) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id",
+    [doctorId, axis, requester, email, body, kind],
+  );
+  await logEvent(null, "correction_request", doctorId);
+  redirect(`/for-doctors?done=${row?.id ?? 0}`);
 }

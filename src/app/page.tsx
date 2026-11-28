@@ -21,7 +21,7 @@ export default async function Home() {
 
   return (
     <>
-      <main className="content landing" style={{ paddingTop: 36 }}>
+      <main id="main" className="content landing" style={{ paddingTop: 36 }}>
         <Brand />
         <h1>
           대장암 진단 직후,
@@ -47,6 +47,12 @@ export default async function Home() {
           ))}
         </div>
         <p className="fine">광고는 정렬에 반영하지 않습니다.</p>
+        <p className="fine">
+          의료진이신가요?{" "}
+          <Link href="/for-doctors" className="text-link">
+            의료진께 드리는 안내와 내 기록 확인
+          </Link>
+        </p>
       </main>
       <div className="cta-bar">
         <Link href="/signup" className="btn">

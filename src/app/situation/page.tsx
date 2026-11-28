@@ -19,7 +19,7 @@ export default async function SituationPage({ searchParams }: { searchParams: Pr
       {user.agree_health ? (
         <SituationForm initial={profile} error={!!error} />
       ) : (
-        <main className="content">
+        <main id="main" className="content">
           <div className="hero-card">
             <div className="kicker">민감정보 동의가 필요해요</div>
             <h2>건강 상태를 저장하려면 동의가 필요해요</h2>

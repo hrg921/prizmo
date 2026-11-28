@@ -17,6 +17,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="ko">
       <body>
+        <a href="#main" className="skip-link">
+          본문으로 건너뛰기
+        </a>
         <div className="shell">{children}</div>
       </body>
     </html>

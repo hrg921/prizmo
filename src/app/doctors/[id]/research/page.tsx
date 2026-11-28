@@ -25,7 +25,7 @@ export default async function ResearchPage({
   return (
     <>
       <Header back={`/doctors/${d.id}`} eyebrow={`${d.name} 교수 · 연구 공개 기록`} title={`${siteLabel(profile.site)} 관련 ${d.research_n}건`} />
-      <main className="content records-bg">
+      <main id="main" className="content records-bg">
         <nav className="tabs chips" aria-label="고민별 보기">
           {tabs.map((t) => (
             <Link
@@ -64,6 +64,12 @@ export default async function ResearchPage({
         ))}
         {items.length === 0 && <p className="fine">이 고민과 관련된 공개 자료가 아직 없어요.</p>}
 
+        <p className="fine">
+          기록이 사실과 다른가요?{" "}
+          <Link href={`/for-doctors?doctor=${d.id}&axis=research#request`} className="text-link">
+            이 기록 수정 요청하기
+          </Link>
+        </p>
         <p className="fine">※ 예시 데이터이며, 실제 서비스는 공개된 학술 기록을 바탕으로 정리합니다. 원문 보기는 PubMed 검색으로 연결됩니다.</p>
       </main>
     </>

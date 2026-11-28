@@ -1,7 +1,9 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/session";
 import { AXES, axisSummary, records, requireProfile, requireViewed, trials } from "@/lib/queries";
 import { Header, InfoNote } from "@/components/ui";
+import { RECORDS_AS_OF } from "@/lib/constants";
 
 const VALID = ["credential", "trials", "hospital", "condition"] as const;
 
@@ -18,7 +20,7 @@ export default async function AxisPage({ params }: { params: Promise<{ id: strin
   return (
     <>
       <Header back={`/doctors/${d.id}`} eyebrow={`${d.name} 교수 · ${label} 공개 기록`} title={summary.title} />
-      <main className="content records-bg">
+      <main id="main" className="content records-bg">
         {axis === "trials" ? (
           <TrialList doctorId={d.id} />
         ) : (
@@ -32,9 +34,22 @@ export default async function AxisPage({ params }: { params: Promise<{ id: strin
             </article>
           ))
         )}
+        {axis === "condition" && (
+          <div style={{ marginTop: 16 }}>
+            <InfoNote>
+              기록 기준일 {RECORDS_AS_OF}. 진료 시간과 예약 접수 여부는 바뀔 수 있어요. 예약 전에 병원에 직접 확인하세요.
+            </InfoNote>
+          </div>
+        )}
         <div style={{ marginTop: 16 }}>
           <InfoNote>공개 기록 기준이며 진료 능력을 평가하지 않습니다. 예시 데이터입니다.</InfoNote>
         </div>
+        <p className="fine">
+          기록이 사실과 다른가요?{" "}
+          <Link href={`/for-doctors?doctor=${d.id}&axis=${axis}#request`} className="text-link">
+            이 기록 수정 요청하기
+          </Link>
+        </p>
       </main>
     </>
   );
