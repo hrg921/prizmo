@@ -68,6 +68,12 @@ export async function requireProfile(user: User): Promise<Profile> {
 
 /* ---------------- 의료진 ---------------- */
 
+/** '최근 5년' = 올해를 뺀 직전 5개 연도 (2026년이면 2021~2025) */
+const RECENT_5Y = "BETWEEN extract(year FROM current_date)::int - 5 AND extract(year FROM current_date)::int - 1";
+
+/** 주소에서 온 값이 숫자가 아니거나 INTEGER 범위를 넘으면 쿼리가 오류를 내므로 먼저 거릅니다. */
+const isDoctorId = (id: number) => Number.isInteger(id) && id > 0 && id <= 2_147_483_647;
+
 /** $1 = 사용자 id, $2 = 부위. where/orderBy 에서는 $3부터 씁니다. */
 function doctorSql(where: string, orderBy = "d.id") {
   return `
@@ -76,7 +82,7 @@ function doctorSql(where: string, orderBy = "d.id") {
            d.multidisciplinary, d.clinic_days, d.distance_km, d.accepts_new,
            (SELECT count(*) FROM publications p
              WHERE p.doctor_id = d.id AND ($2 = '잘 모르겠어요' OR p.cancer_site = $2)
-               AND p.year >= extract(year FROM current_date)::int - 5)::int AS research_n,
+               AND p.year ${RECENT_5Y})::int AS research_n,
            (SELECT count(*) FROM trials t
              WHERE t.doctor_id = d.id AND t.role = '책임연구자')::int AS trials_n,
            EXISTS (SELECT 1 FROM views v WHERE v.user_id = $1 AND v.doctor_id = d.id) AS viewed
@@ -133,11 +139,12 @@ export async function findDoctorsByName(name: string) {
 }
 
 export async function doctorBrief(id: number) {
-  if (!Number.isInteger(id)) return null;
+  if (!isDoctorId(id)) return null;
   return one<DoctorBrief>("SELECT id, name, hospital, department FROM doctors WHERE id = $1", [id]);
 }
 
 export async function getDoctor(userId: number, doctorId: number, p: Profile) {
+  if (!isDoctorId(doctorId)) return null;
   return one<DoctorRow>(doctorSql("d.id = $3"), [userId, p.site, doctorId]);
 }
 
@@ -153,7 +160,6 @@ export async function viewedDoctors(userId: number, p: Profile) {
 }
 
 export async function requireViewed(user: User, doctorId: number, p: Profile) {
-  if (!Number.isInteger(doctorId)) redirect("/results");
   const d = await getDoctor(user.id, doctorId, p);
   if (!d || !d.viewed) redirect("/results");
   return d;
@@ -177,7 +183,7 @@ export async function publications(doctorId: number, site: string, tag: string |
     `SELECT id, year, venue, title_ko, summary_ko, title_en, tags, url
        FROM publications
       WHERE doctor_id = $1 AND ($2 = '잘 모르겠어요' OR cancer_site = $2)
-        AND year >= extract(year FROM current_date)::int - 5
+        AND year ${RECENT_5Y}
         AND ($3::text = '' OR $3::text = ANY(tags))
       ORDER BY year DESC, id`,
     [doctorId, site, tag ?? ""],

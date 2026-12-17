@@ -1,6 +1,7 @@
 "use server";
 
 import crypto from "node:crypto";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { one, run, tx } from "@/lib/db";
 import { clearSession, requireUser, setSession, getCurrentUser } from "@/lib/session";
@@ -12,7 +13,9 @@ import { AXES, CONCERNS, CRITERIA_KEYS, PACKAGES, REGIONS, REQUESTER_TYPES, REQU
 /* ------------------------------------------------------------------ */
 
 const normPhone = (p: string) => p.replace(/\D/g, "");
-const PHONE_RE = /^01[016789]\d{7,8}$/;
+// 010은 11자리만, 예전 식별번호(011·016~019)는 10~11자리까지 받습니다.
+const PHONE_RE = /^(010\d{8}|01[16789]\d{7,8})$/;
+const MAX_CODE_ATTEMPTS = 5;
 
 export async function requestCode(name: string, phoneRaw: string) {
   const phone = normPhone(phoneRaw);
@@ -24,7 +27,7 @@ export async function requestCode(name: string, phoneRaw: string) {
     `INSERT INTO verifications (phone, name, code, expires_at, verified)
      VALUES ($1, $2, $3, now() + interval '3 minutes', false)
      ON CONFLICT (phone) DO UPDATE
-       SET name = EXCLUDED.name, code = EXCLUDED.code, expires_at = EXCLUDED.expires_at, verified = false`,
+       SET name = EXCLUDED.name, code = EXCLUDED.code, expires_at = EXCLUDED.expires_at, verified = false, attempts = 0`,
     [phone, n, code],
   );
   // 실제 서비스에서는 본인인증 기관(PASS 등)으로 대체합니다.
@@ -33,13 +36,22 @@ export async function requestCode(name: string, phoneRaw: string) {
 
 export async function verifyCode(phoneRaw: string, code: string) {
   const phone = normPhone(phoneRaw);
-  const v = await one<{ ok: boolean }>(
-    `SELECT code = $2 AND expires_at > now() AS ok FROM verifications WHERE phone = $1`,
-    [phone, code.trim()],
+  // 확인과 횟수 증가를 한 문장으로 처리해, 동시에 여러 번 시도해도 횟수 제한을 넘지 못합니다.
+  const v = await one<{ ok: boolean; attempts: number }>(
+    `UPDATE verifications
+        SET verified = verified OR code = $2,
+            attempts = attempts + CASE WHEN code = $2 THEN 0 ELSE 1 END
+      WHERE phone = $1 AND expires_at > now() AND attempts < $3
+      RETURNING code = $2 AS ok, attempts`,
+    [phone, code.trim(), MAX_CODE_ATTEMPTS],
   );
-  if (!v?.ok) return { ok: false as const, error: "인증번호가 맞지 않거나 만료됐어요." };
-  await run("UPDATE verifications SET verified = true WHERE phone = $1", [phone]);
-  return { ok: true as const };
+  if (v?.ok) return { ok: true as const };
+  const attempts =
+    v?.attempts ?? (await one<{ attempts: number }>("SELECT attempts FROM verifications WHERE phone = $1", [phone]))?.attempts ?? 0;
+  if (attempts >= MAX_CODE_ATTEMPTS) {
+    return { ok: false as const, error: `인증번호를 ${MAX_CODE_ATTEMPTS}번 잘못 입력했어요. 재전송을 눌러 새 번호를 받아 주세요.` };
+  }
+  return { ok: false as const, error: "인증번호가 맞지 않거나 만료됐어요." };
 }
 
 export async function signup(formData: FormData) {
@@ -148,20 +160,31 @@ export async function unlockDoctor(formData: FormData) {
 /* 열람권 구매 (데모 결제)                                               */
 /* ------------------------------------------------------------------ */
 
+const UUID_RE = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+
 export async function purchase(formData: FormData) {
   const user = await requireUser();
   const key = String(formData.get("package")) as keyof typeof PACKAGES;
   const pkg = PACKAGES[key];
   if (!pkg) redirect("/purchase");
+  const requestKey = String(formData.get("requestKey") ?? "");
+  if (!UUID_RE.test(requestKey)) redirect("/purchase");
   const doctorId = Number(formData.get("doctorId"));
 
-  await tx(async (q) => {
+  // 같은 구매 화면에서 온 요청은 requestKey가 같으므로, 두 번 눌러도 한 번만 결제됩니다.
+  const charged = await tx(async (q) => {
+    const inserted = await q.query(
+      `INSERT INTO purchases (user_id, package, credits, amount, request_key) VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (user_id, request_key) DO NOTHING RETURNING id`,
+      [user.id, key, pkg.credits, pkg.amount, requestKey],
+    );
+    if (!inserted.length) return false;
     await q.query("UPDATE users SET view_credits = view_credits + $2 WHERE id = $1", [user.id, pkg.credits]);
-    await q.query("INSERT INTO purchases (user_id, package, credits, amount) VALUES ($1, $2, $3, $4)", [
-      user.id, key, pkg.credits, pkg.amount,
-    ]);
+    return true;
   });
-  await logEvent(user.id, "purchase");
+  if (charged) await logEvent(user.id, "purchase");
+  // 뒤로 가기로 돌아왔을 때 이미 쓴 requestKey가 남은 화면이 캐시에서 나오지 않게 합니다.
+  revalidatePath("/purchase");
 
   if (Number.isInteger(doctorId) && doctorId > 0) {
     const fd = new FormData();

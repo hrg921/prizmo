@@ -26,6 +26,8 @@ CREATE TABLE IF NOT EXISTS verifications (
   expires_at  TIMESTAMPTZ NOT NULL,
   verified    BOOLEAN NOT NULL DEFAULT false
 );
+-- 인증번호를 잘못 입력한 횟수. 새 번호를 받으면 0으로 돌아갑니다.
+ALTER TABLE verifications ADD COLUMN IF NOT EXISTS attempts INTEGER NOT NULL DEFAULT 0;
 
 -- 내 상황(민감정보: 건강 상태) — 민감정보 동의가 있을 때만 저장
 CREATE TABLE IF NOT EXISTS profiles (
@@ -116,6 +118,9 @@ CREATE TABLE IF NOT EXISTS purchases (
   amount      INTEGER NOT NULL,
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+-- 구매 화면마다 새로 만드는 키. 같은 화면에서 두 번 눌러도 한 번만 결제되게 합니다.
+ALTER TABLE purchases ADD COLUMN IF NOT EXISTS request_key TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS purchases_user_request_key ON purchases (user_id, request_key);
 
 -- 프로토타입 퍼널 분석용 이벤트 로그 (탈퇴하면 익명화)
 CREATE TABLE IF NOT EXISTS events (

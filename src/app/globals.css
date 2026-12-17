@@ -2,17 +2,17 @@
   --blue: #1f6ff2;
   --blue-press: #155fd6;
   --navy: #0f2c5c;
-  --teal: #0e9aa0;
-  --teal-strong: #0b8288;
+  --teal: #0b757a;
+  --teal-strong: #09696e;
   --teal-bg: #e1f3f2;
   --sky-bg: #eaf3fa;
   --mint-bg: #eef7f6;
-  --green: #1f8a4c;
+  --green: #1a7440;
   --green-bg: #eaf7ef;
   --ink: #111827;
   --ink-2: #374151;
-  --sub: #6b7280;
-  --muted: #9ca3af;
+  --sub: #5b6472;
+  --muted: #646d7b;
   --line: #e7eaef;
   --line-strong: #d6dbe3;
   --surface: #ffffff;
@@ -249,7 +249,8 @@ button {
 .chip:hover:not(:disabled) {
   border-color: var(--navy);
 }
-.chip[aria-pressed="true"] {
+.chip[aria-pressed="true"],
+.chip[aria-current="page"] {
   background: var(--navy);
   border-color: var(--navy);
   color: #fff;
@@ -426,11 +427,11 @@ button {
   cursor: pointer;
 }
 .consent .req {
-  color: var(--blue);
+  color: var(--blue-press);
   font-weight: 700;
 }
 .consent .opt {
-  color: var(--blue);
+  color: var(--blue-press);
   font-weight: 600;
 }
 .consent .more {

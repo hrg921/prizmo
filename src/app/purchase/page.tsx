@@ -1,7 +1,9 @@
+import crypto from "node:crypto";
 import { requireUser } from "@/lib/session";
 import { PACKAGES, getDoctor, logEvent, requireProfile } from "@/lib/queries";
 import { purchase } from "../actions";
 import { Header, TicketIcon } from "@/components/ui";
+import PurchaseButton from "./PurchaseButton";
 
 export default async function PurchasePage({ searchParams }: { searchParams: Promise<{ doctor?: string }> }) {
   const user = await requireUser();
@@ -14,7 +16,7 @@ export default async function PurchasePage({ searchParams }: { searchParams: Pro
     <form action={purchase} style={{ display: "contents" }}>
       <Header back="/results" title="열람권 구매" />
       <main id="main" className="content">
-        <div className="ticket empty">
+        <div className={`ticket${user.view_credits === 0 ? " empty" : ""}`}>
           <TicketIcon />
           <div>
             <div className="k">{user.purchased ? "열람권" : "무료 열람권"}</div>
@@ -23,7 +25,9 @@ export default async function PurchasePage({ searchParams }: { searchParams: Pro
         </div>
 
         <div className="hero-card" style={{ marginTop: 16 }}>
-          <div className="kicker">열람권을 모두 사용했어요</div>
+          <div className="kicker">
+            {user.view_credits === 0 ? "열람권을 모두 사용했어요" : `열람권이 ${user.view_credits}회 남아 있어요`}
+          </div>
           <h2>{target ? `${target.name} 교수의 리포트를 열려면` : "더 많은 의료진을 보려면"}</h2>
           <p>열람권 1회로 의료진 1명의 다섯 축 공개 기록을 볼 수 있어요. 한 번 연 리포트는 계속 볼 수 있어요.</p>
         </div>
@@ -42,6 +46,7 @@ export default async function PurchasePage({ searchParams }: { searchParams: Pro
           ))}
         </fieldset>
         <input type="hidden" name="doctorId" value={target?.id ?? ""} />
+        <input type="hidden" name="requestKey" value={crypto.randomUUID()} />
 
         <p className="fine">
           프로토타입 데모 결제입니다. 실제 결제는 이뤄지지 않으며 가격은 예시입니다.
@@ -50,9 +55,7 @@ export default async function PurchasePage({ searchParams }: { searchParams: Pro
         </p>
       </main>
       <div className="cta-bar">
-        <button className="btn" type="submit">
-          {target ? "구매하고 바로 열람하기" : "구매하기"} (데모)
-        </button>
+        <PurchaseButton>{target ? "구매하고 바로 열람하기" : "구매하기"} (데모)</PurchaseButton>
       </div>
     </form>
   );

@@ -32,7 +32,7 @@ export default async function ResearchPage({
               key={t ?? "all"}
               href={t ? `/doctors/${d.id}/research?tag=${encodeURIComponent(t)}` : `/doctors/${d.id}/research`}
               className="chip"
-              aria-pressed={t === tag}
+              aria-current={t === tag ? "page" : undefined}
               scroll={false}
             >
               {t ?? "전체"}
